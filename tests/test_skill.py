@@ -14,6 +14,20 @@ class DescribeSkillRoot:
         assert (root / "SKILL.md").is_file()
         assert (root / "references").is_dir()
 
+    def it_has_valid_agent_skill_frontmatter(self):
+        from power_pptx.skill import skill_root
+
+        yaml = pytest.importorskip("yaml")
+        heading, metadata, _ = (
+            (skill_root() / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)
+        )
+        assert heading == ""
+        fields = yaml.safe_load(metadata)
+        assert fields["name"] == "power-pptx"
+        description = fields["description"]
+        assert isinstance(description, str)
+        assert 0 < len(description.strip()) <= 1024
+
 
 class DescribeInstallSkill:
     def it_copies_skill_md_and_references_into_target(self, tmp_path):

@@ -153,12 +153,21 @@ Optional dependencies:
 * ``pip install 'power-pptx[review]'`` — PDFium for the installed review
   command when Poppler is unavailable; LibreOffice is still required.
 
-Claude Code skill
------------------
+Agent skill
+-----------
 
-power-pptx ships a Claude Code skill alongside the library — pip-install
-the package and the skill files are already on disk inside it.  Install
-the skill into your local Claude Code skills directory with::
+Install the skill for Claude Code, Codex, or another supported agent with
+the `skills CLI <https://github.com/vercel-labs/skills>`_ (requires Node.js)::
+
+    npx skills add CodeHalwell/power-pptx --skill power-pptx
+
+That command installs the skill and its references, not the Python library.
+Install the library in the environment that runs your deck scripts with
+``python -m pip install power-pptx``.
+
+The Python package also bundles the skill. If you already installed the
+package and use Claude Code, you can install its bundled copy without
+Node.js::
 
     python -m power_pptx.skill install
 

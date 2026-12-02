@@ -1,14 +1,18 @@
 ---
 name: power-pptx
-description: Build PowerPoint (.pptx) decks from Python with the power-pptx library — the actively-maintained fork of python-pptx. Use this skill whenever the user wants to generate, mutate, lint, theme, animate, or render PowerPoint decks programmatically. The headline reason this fork exists is **space-awareness**: text that doesn't overflow its box and shapes that don't slide off the edges of the slide. Reach for it especially when generation is dynamic (LLM, DB, CLI, JSON spec) and the deck has to look right without manual cleanup. Other post-fork features include visual effects, animations, transitions, theme writer, design tokens, slide recipes, slide thumbnails, chart palettes, SVG embedding, 3D, and SmartArt text substitution.
+description: >-
+  Create, edit, lint, and render editable PowerPoint (.pptx) decks from
+  Python with power-pptx. Use for programmatic slide generation, template
+  updates, or layout QA when text must fit its boxes and shapes must stay
+  on the slide.
 ---
 
 # power-pptx
 
-`power-pptx` is the actively-maintained fork of `python-pptx`,
-distributed on PyPI as `power-pptx` but imported as `import power_pptx`
-(drop-in compatible). Use it for every PowerPoint generation /
-mutation task.
+`power-pptx` is the actively maintained fork of `python-pptx`. Install
+the Python package in the environment that runs slide scripts if it isn't
+already present: `python -m pip install power-pptx`. The import is
+`power_pptx`. Installing the skill alone does not install the library.
 
 ## Design direction
 
