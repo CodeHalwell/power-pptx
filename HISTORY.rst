@@ -21,6 +21,8 @@ Documentation
 .............
 
 * Add an illustrated banner to the GitHub README.
+* Fix the agent skill metadata for YAML-based discovery and document the
+  skills CLI installation path.
 
 2.16.1 (2026-11-23)
 +++++++++++++++++++
