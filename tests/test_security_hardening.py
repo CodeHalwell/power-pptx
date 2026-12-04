@@ -323,6 +323,38 @@ class DescribeRenderingAnUntrustedDeck:
             assert b"file:" not in package.read("ppt/media/image2.png")
             assert package.read("ppt/slides/slide1.xml") == b"<p:sld/>"
 
+    @pytest.mark.parametrize("part_name", ["ppt/media/image1.xml", "ppt/media/image1.asset"])
+    def it_uses_the_declared_svg_content_type_regardless_of_part_name(self, tmp_path, part_name):
+        from power_pptx.render import _neutralise_deck  # pyright: ignore[reportPrivateUsage]
+
+        hostile = f'<svg {SVG_NS}><image href="file:///etc/passwd"/></svg>'.encode()
+        target = "../media/" + part_name.rsplit("/", 1)[-1]
+        content_types = (
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            f'<Override PartName="/{part_name}" ContentType="image/svg+xml"/>'
+            "</Types>"
+        ).encode()
+        relationships = (
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/'
+            f'officeDocument/2006/relationships/image" Target="{target}"/>'
+            "</Relationships>"
+        ).encode()
+        deck = tmp_path / "deck.pptx"
+        with zipfile.ZipFile(deck, "w") as package:
+            package.writestr("[Content_Types].xml", content_types)
+            package.writestr("ppt/media/" + part_name.rsplit("/", 1)[-1], hostile)
+            package.writestr("ppt/slides/slide1.xml", b"<p:sld/>")
+            package.writestr("ppt/slides/_rels/slide1.xml.rels", relationships)
+
+        _neutralise_deck(deck)
+
+        with zipfile.ZipFile(deck) as package:
+            assert b"file:" not in package.read(part_name)
+            assert package.read("ppt/slides/slide1.xml") == b"<p:sld/>"
+            assert package.read("ppt/slides/_rels/slide1.xml.rels") == relationships
+
     def it_leaves_a_deck_without_svg_as_it_is(self, tmp_path):
         from power_pptx.render import _neutralise_deck  # pyright: ignore[reportPrivateUsage]
 
