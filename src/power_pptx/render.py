@@ -51,6 +51,10 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, Iterable, List, Optional, Sequence, Union, cast
 
+from power_pptx.opc.constants import CONTENT_TYPE as CT
+from power_pptx.opc.package import _ContentTypeMap  # pyright: ignore[reportPrivateUsage]
+from power_pptx.opc.packuri import CONTENT_TYPES_URI, PackURI
+
 if TYPE_CHECKING:
     from power_pptx.presentation import Presentation as _Presentation
     from power_pptx.slide import Slide as _Slide
@@ -268,36 +272,80 @@ def _neutralise_deck(deck_path: Path) -> None:
 
     try:
         with zipfile.ZipFile(deck_path) as package:
-            svg_names = {m.filename for m in package.infolist() if _holds_svg(package, m)}
+            content_types = _content_types(package)
+            members = package.infolist()
+            svg_names = {
+                member.filename
+                for member in members
+                if _holds_svg(package, member, content_types)
+            }
             if not svg_names:
                 return
-            contents = [(m.filename, package.read(m)) for m in package.infolist()]
+            contents = [(member, package.read(member)) for member in members]
     except (OSError, zipfile.BadZipFile):
         return
     with zipfile.ZipFile(deck_path, "w", zipfile.ZIP_DEFLATED) as package:
-        for name, data in contents:
-            if name in svg_names:
+        for member, data in contents:
+            if member.filename in svg_names:
                 data = neutralise_external_references(data)
-            package.writestr(name, data)
+            package.writestr(member.filename, data)
 
 
-def _holds_svg(package: zipfile.ZipFile, member: zipfile.ZipInfo) -> bool:
-    """True when *member* of *package* may be an SVG, whatever its name says.
-
-    A renderer goes by content, so a deck can carry an SVG under any name. The
-    package's own XML (parts and relationships) is not a picture and is left.
-    """
-    name = member.filename.lower()
-    if name.endswith(".svg"):
-        return True
-    if name.endswith((".xml", ".rels")):
-        return False
+def _content_types(package: zipfile.ZipFile) -> Optional[_ContentTypeMap]:
+    """Return the package's resolved OPC content types, if it declares them."""
     try:
-        with package.open(member) as stream:
-            head = stream.read(4096)
-    except (OSError, RuntimeError, NotImplementedError, zipfile.BadZipFile):
+        content_types_xml = package.read(CONTENT_TYPES_URI.membername)
+    except KeyError:
+        return None
+    return _ContentTypeMap.from_xml(content_types_xml)
+
+
+def _holds_svg(
+    package: zipfile.ZipFile,
+    member: zipfile.ZipInfo,
+    content_types: Optional[_ContentTypeMap],
+) -> bool:
+    """True when *member* may be an SVG, regardless of its package name.
+
+    OPC content types are authoritative for declared SVG parts. Unknown or
+    contradictory parts are inspected in full because LibreOffice renders by
+    content; XML-like data declared as another image type is treated as SVG and
+    neutralised fail-closed. Ordinary package XML has a non-SVG root and is left
+    untouched.
+    """
+    from power_pptx._svg import looks_like_svg
+
+    content_type = _content_type(member, content_types)
+    if content_type == CT.SVG or member.filename.lower().endswith(".svg"):
+        return True
+    if content_type is not None and not _is_image_or_xml(content_type):
         return False
-    return b"<svg" in head.lower() or head.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<")
+    data = package.read(member)
+    if content_type is not None and content_type.startswith("image/"):
+        return data.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<")
+    return looks_like_svg(data)
+
+
+def _is_image_or_xml(content_type: str) -> bool:
+    """True when *content_type* can represent an SVG or another XML document."""
+    return (
+        content_type.startswith("image/")
+        or content_type in {"application/xml", "text/xml"}
+        or content_type.endswith("+xml")
+    )
+
+
+def _content_type(
+    member: zipfile.ZipInfo, content_types: Optional[_ContentTypeMap]
+) -> Optional[str]:
+    """Return *member*'s normalized resolved content type, if available."""
+    if content_types is None:
+        return None
+    try:
+        content_type = content_types[PackURI("/" + member.filename.lstrip("/"))]
+    except (KeyError, ValueError):
+        return None
+    return content_type.partition(";")[0].strip().lower()
 
 
 def _soffice_convert(

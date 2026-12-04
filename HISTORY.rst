@@ -22,6 +22,13 @@ Documentation
 
 * Add an illustrated banner to the GitHub README.
 
+Security
+........
+
+* Rendering resolves OPC content types before identifying SVG parts, so an
+  ``image/svg+xml`` part named ``.xml`` or with an arbitrary extension has its
+  external references removed before LibreOffice receives the deck.
+
 2.16.1 (2026-11-23)
 +++++++++++++++++++
 
